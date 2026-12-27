@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="LocalRig: Open Agentic Web hardware planner for local LLM VRAM sizing, KV-cache budgeting, launch commands, and cloud payback analysis.">
+    <title>LocalRig · Open Agentic Local AI Hardware Planner</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="script.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#">Local<span>Rig</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#planner">Planner</a>
+        <a href="#recommendations">Fitting Models</a>
+        <a href="#rules">Methodology</a>
+        <a href="#assistant">Ask Assistant</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">Open Agentic Web · Deterministic Browser Planner</p>
+        <h1 id="hero-title">Size Your Local AI Rig Before You Download Weights</h1>
+        <p id="pricing-note">All hardware profiles, parameter counts, and KV-cache calculations run deterministically in your browser with zero backend servers. Hardware USD prices are reference street estimates and exclude local tax or shipping.</p>
+      </section>
+
+      <div id="planner" class="grid">
+        <section class="card" aria-labelledby="controls-heading">
+          <h2 id="controls-heading">1. Rig &amp; Workload Inputs</h2>
+          <div class="field">
+            <label for="gpu-select">GPU / Unified Memory Rig</label>
+            <select id="gpu-select"></select>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="ram-input">System RAM (GB)</label>
+              <input id="ram-input" type="number" min="8" max="2048" value="256">
+            </div>
+            <div class="field">
+              <label for="engine-select">Inference Engine</label>
+              <select id="engine-select"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="model-select">Open-Weight Model</label>
+            <select id="model-select"></select>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="quant-select">Weight Quantization</label>
+              <select id="quant-select"></select>
+            </div>
+            <div class="field">
+              <label for="kv-select">KV Cache Format</label>
+              <select id="kv-select"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ctx-select">Context Window (Tokens)</label>
+            <select id="ctx-select">
+              <option value="8192">8,192 (8K)</option>
+              <option value="16384">16,384 (16K)</option>
+              <option value="32768" selected>32,768 (32K)</option>
+              <option value="65536">65,536 (64K)</option>
+              <option value="131072">131,072 (128K)</option>
+            </select>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="cloud-spend">Cloud Spend ($/mo)</label>
+              <input id="cloud-spend" type="number" min="0" max="50000" value="120">
+            </div>
+            <div class="field">
+              <label for="hours-day">Usage (hrs/day)</label>
+              <input id="hours-day" type="number" min="0.5" max="24" step="0.5" value="4">
+            </div>
+          </div>
+          <div class="field">
+            <label for="kwh-price">Electricity Rate ($/kWh)</label>
+            <input id="kwh-price" type="number" min="0" max="2" step="0.01" value="0.12">
+          </div>
+
+          <hr style="border:0;border-top:1px solid var(--border);margin:16px 0;">
+          <form id="lock-plan-form">
+            <div class="field">
+              <label for="plan-label">Save &amp; Lock Deployment Plan Label</label>
+              <input id="plan-label" name="planLabel" maxlength="80" placeholder="e.g. Lab 2x3090 Qwen3-32B Serving">
+            </div>
+            <button id="lock-plan-btn" type="submit">Lock Deployment Plan</button>
+            <div id="lock-error" class="error-msg" role="alert"></div>
+          </form>
+        </section>
+
+        <section class="card" aria-labelledby="results-heading">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <h2 id="results-heading" style="margin:0;">2. VRAM Budget &amp; Launch Output</h2>
+            <span id="fit-badge" class="badge ok">Checking...</span>
+          </div>
+
+          <div class="kpi-grid" style="margin-top:14px;">
+            <div class="kpi">
+              <div class="label">Total VRAM</div>
+              <div class="value" id="kpi-total">-</div>
+              <div class="sub" id="kpi-headroom">-</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Est. Speed</div>
+              <div class="value" id="kpi-speed">-</div>
+              <div class="sub">Decode tok/s</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Monthly Net Save</div>
+              <div class="value" id="kpi-save">-</div>
+              <div class="sub" id="kpi-elec">-</div>
+            </div>
+            <div class="kpi">
+              <div class="label">HW Payback</div>
+              <div class="value" id="kpi-payback">-</div>
+              <div class="sub">vs Cloud API/Subs</div>
+            </div>
+          </div>
+
+          <div class="bar-wrap" aria-label="VRAM allocation breakdown">
+            <div id="seg-weights" class="seg-weights" style="width:0%"></div>
+            <div id="seg-kv" class="seg-kv" style="width:0%"></div>
+            <div id="seg-overhead" class="seg-overhead" style="width:0%"></div>
+          </div>
+          <div class="legend" id="vram-legend"></div>
+
+          <h3 style="margin:18px 0 8px;font-size:0.98rem;">Ready-to-Run Launch Command</h3>
+          <div id="launch-command" class="cmd-box"></div>
+          <div class="cmd-actions">
+            <span id="cmd-note" style="font-size:0.84rem;color:var(--muted);"></span>
+            <button id="copy-cmd-btn" type="button" class="secondary">Copy Command</button>
+          </div>
+
+          <div id="locked-plan-box" class="locked-box" hidden>
+            <strong>Locked Deployment Snapshot:</strong>
+            <p id="locked-plan-summary" style="margin:6px 0 0;font-size:0.9rem;"></p>
+          </div>
+        </section>
+      </div>
+
+      <section id="recommendations" class="card" style="margin-top:20px;" aria-labelledby="rec-heading">
+        <h2 id="rec-heading">3. Top Fitting Open Models for Selected Hardware</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Arch</th>
+                <th>Role</th>
+                <th>Total VRAM</th>
+                <th>Headroom</th>
+                <th>Est. Speed</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="rec-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="rules" class="facts-grid" aria-label="Methodology and Policies">
+        <div class="card">
+          <h2 style="font-size:1rem;">Sizing Methodology</h2>
+          <p id="benchmark-note">KV cache grows linearly with context length, layers, KV heads, and head dimension (MLA architectures store compressed latent states). Throughput estimates assume memory-bandwidth-bound autoregressive decoding at ~72% peak bandwidth.</p>
+        </div>
+        <div class="card">
+          <h2 style="font-size:1rem;">Scope, Privacy &amp; Partner Verification</h2>
+          <p id="privacy-note">LocalRig does not purchase GPUs, rent cloud instances, or benchmark proprietary closed models. When you ask the assistant to audit an external agentic website, it can consult <a href="https://montbaga.github.io/agent-customs/">Agent Customs</a> after your explicit consent.</p>
+        </div>
+      </section>
+
+      <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask LocalRig Assistant</h2>
+        <p>Ask which open-weight models fit your GPU, compare quantizations and KV cache sizes, generate ready-to-run llama.cpp / vLLM / SGLang commands, calculate cloud payback, or lock a deployment snapshot.</p>
+        <p class="assistant-note">Your messages and the page's hardware configuration go only to the LLM provider you configure below. Nothing is locked until you confirm.</p>
+        <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the planner directly.</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <details class="assistant-settings" style="margin-top:12px;">
+            <summary>⚙ AI model settings</summary>
+            <div data-ns-slot="settings"></div>
+          </details>
+        </div>
+      </section>
+    </main>
+    <footer>LocalRig · Open Agentic Web Planner · Static Browser Runtime</footer>
+  </body>
+</html>

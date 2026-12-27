@@ -1,0 +1,83 @@
+{
+  "brand": "LocalRig Assistant",
+  "networks": [
+    {
+      "name": "localrig",
+      "front_man": "localrig_architect",
+      "hocon": "./localrig.network.json",
+      "description": "Size GPU VRAM and KV cache for open-weight LLMs, generate ready-to-run launch commands, estimate cloud payback, and lock a deployment snapshot.",
+      "tags": [
+        "agentified-website",
+        "local-ai",
+        "hardware-sizing"
+      ],
+      "sample_queries": [
+        "What open-weight coding models fit cleanly on Dual RTX 3090 (48 GB) at 32K context?",
+        "Update the planner to RTX 3060 (12 GB), Qwen3 8B Q4_K_M, and llama.cpp.",
+        "Lock this deployment snapshot as Lab 3060 Edge Build.",
+        "Can you verify https://shutdown-clerk.pages.dev/shutdown_clerk with Agent Customs or purchase a GPU for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://montbaga.github.io"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only Agent Customs in allowed_peers after explicit visitor consent, plus page-local sizing actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "localrig",
+    "front_man": "localrig_architect",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1d4ed8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "localrig",
+        "front_man": "localrig_architect",
+        "aliases": [
+          "localrig",
+          "localrig_architect"
+        ],
+        "url": "localrig"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_rig_state",
+      "evaluate_vram_fit",
+      "recommend_models",
+      "apply_rig_config",
+      "lock_deployment_plan"
+    ]
+  }
+}
